@@ -1,0 +1,35 @@
+# Harbor-side parity run for VLoc Bench (proposed plan: claude-code + claude-haiku-5-5, 25-entry
+# ecosystem-stratified subset, 3 runs per side, metric = mean File F1). Run only after the maintainers
+# confirm the plan (Step 4 of the adapter guide). The original side runs the same agent, model, prompt and
+# limits through scripts/parity_run.py in the fork (harbor-parity branch) and scores with upstream code.
+#
+# Generate the subset, then run it (repeat 3 times with -o jobs/parity-run{1,2,3}, alternating with the
+# original side; sanity check on 5 tasks first, then one full run, then three):
+#   cd src/vloc-bench
+#   uv run vloc-bench --split parity --output-dir /tmp/vloc_par
+#   harbor run -p /tmp/vloc_par -a claude-code -m anthropic/claude-haiku-5-5 --ak version=2.1.353 -n 2 -o jobs/parity-run1
+# The -c form below is equivalent once the dataset path exists.
+
+schema_version: 2
+jobs_dir: jobs/parity
+n_samples: 1                   # one attempt per task; repeat the whole job for the 3 runs
+timeout_multiplier: 1.0
+n_concurrent_trials: 2
+quiet: false
+
+environment:
+  type: docker
+  force_build: true
+  delete: true
+  env:
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}   # the contributor's own key, never committed
+
+agents:
+  # Pin the agent version and use the identical model ID on both sides.
+  - name: claude-code
+    model_name: anthropic/claude-haiku-5-5
+    kwargs:
+      version: "2.1.353"
+
+datasets:
+  - path: /tmp/vloc_par

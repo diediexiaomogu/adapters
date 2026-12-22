@@ -1,0 +1,98 @@
+## VLoc Bench → Harbor Adapter
+
+## Overview
+
+- Benchmark: VLoc Bench, vulnerability localization in unfamiliar repositories ([paper](https://arxiv.org/abs/2609.15939), [code and data](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), Apache-2.0; the 500 repositories keep their own licenses).
+- 500 real vulnerabilities from 290 repositories (GitHub Security Advisories), 147 CWE categories, Go, Java, JavaScript, Python and Rust.
+- This adapter covers Phase A (the vulnerable snapshot, scored by File F1) for 499 of the 500 entries. One entry whose repository was deleted upstream is served from a mirror that is not in the public repository, so it is excluded.
+- Each task gives the agent the CWE description and a read-only checkout; the agent writes the vulnerable files to `/workspace/output/answer.json`. Reward is upstream's File F1.
+
+## What is VLoc Bench?
+
+TODO (write in your own words): what the benchmark measures, who it is for, the two phases (A: find the files in the vulnerable snapshot; B: report nothing on the patched snapshot), and the original scoring (File F1, plus true-negative rate in Phase B). Facts to use: 500 entries, ground truth is the set of files changed by the security patch (code files, tests excluded), best reported File F1 is 0.229, and 38.4% of entries are not solved correctly by any evaluated model.
+
+## Adapter Features
+
+- Pins the benchmark at commit `fa50b671aa0b954d73691d6ef8d592d42a2ac1e0`; generation stops if the checkout is not that clean commit (override with `--allow-unpinned`).
+- Snapshot: downloaded from GitHub at image build time and verified with the benchmark's own `downloader_and_verifier.py` (content MD5, symlink and export-subst handling), then unpacked with `unzip` as upstream does. The snapshot is read-only for the `agent` user.
+- Scoring: upstream's `scoring.py` runs unchanged in a separate verifier sandbox that receives only `/workspace/output`. Reward is File F1 in [0, 1]. A missing, malformed or empty answer counts as abstaining and scores 0, like upstream's no-submission case.
+- Oracle: `solution/answer.json` holds the ground-truth files after upstream's `filter_ground_truth`, so the oracle reaches F1 = 1.0.
+- `--split parity` generates a deterministic 25-entry subset stratified by ecosystem (go 11, maven 5, npm 4, pip 3, rust 2; snapshots under 100 MB).
+
+## Generated Task Structure
+
+```
+vloc-bench/
+├── vloc-{alpha_id}/
+│   ├── task.toml
+│   ├── instruction.md            # upstream's CWE prompt plus where to write the answer
+│   ├── environment/
+│   │   ├── Dockerfile            # upstream-style sandbox plus the verified snapshot
+│   │   ├── fetch_snapshot.py     # calls upstream downloader code
+│   │   ├── downloader_and_verifier.py   # upstream, unmodified
+│   │   └── entry.json            # repo, commit and content MD5 (no ground truth)
+│   ├── solution/
+│   │   ├── solve.sh
+│   │   └── answer.json           # oracle answer (ground-truth files)
+│   └── tests/
+│       ├── Dockerfile            # separate verifier sandbox
+│       ├── test.sh
+│       ├── verify.py             # reads answer.json, calls upstream scoring
+│       ├── scoring.py            # upstream, unmodified
+│       └── expected.json         # ground truth, only here
+```
+
+## Run Evaluation / Harness
+
+```bash
+# After the dataset is published
+harbor run -d cisco-foundation-ai/vloc-bench -a oracle
+
+# Locally generated tasks
+harbor run -p datasets/vloc-bench -a <agent_name> -m "<model_name>"
+harbor run -c src/vloc-bench/run_vloc-bench.yaml
+harbor trial start -p datasets/vloc-bench/vloc-<alpha_id> -a oracle
+```
+
+## Usage: Create Task Directories
+
+```bash
+cd src/vloc-bench
+uv run vloc-bench --output-dir ../../datasets/vloc-bench
+```
+
+Flags: `--output-dir`, `--limit`, `--overwrite`, `--task-ids` (alpha ids), `--split parity`, `--benchmark-dir` (local checkout at the pinned commit), `--allow-unpinned`.
+
+## Comparison with Original Benchmark (Parity)
+
+Parity has not been run yet.
+
+| Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
+|-------|-------|--------|------|--------------|-----------------------|---------------------|
+| TODO | TODO | mean File F1 | 3 | 25 (5%) | TODO | TODO |
+
+## Notes & Caveats
+
+- Phase B (true-negative rate on the patched snapshot) is not adapted.
+- Harness difference: upstream runs its own tool-calling loop (a command whitelist, 15 terminal calls, 20 turns, submit tools). Harbor runs CLI agents, which have a normal shell and write `answer.json`, so the tool limits are not enforced. The repository is read-only for the agent user and the answer must be written to `/workspace/output/answer.json`.
+- Prompt: upstream's CWE text is unchanged; the final paragraph tells the agent where to write the answer instead of calling a submit tool.
+- Answer paths: the verifier strips a leading `/workspace/repo/` or `./` before scoring, since a CLI agent may report absolute paths. Everything else is compared exactly, as upstream does.
+- Network: the sandbox build needs github.com; the agent phase is limited to LLM API hosts and the verifier has no network.
+- Disk: full-dataset images need up to about 20 GB of unpacked repositories in total (largest snapshot 556 MB); build in batches.
+
+## Installation / Prerequisites
+
+Docker, Python 3.10+, `uv`, the Harbor CLI (`uv tool install harbor`), and network access to github.com when building images.
+
+## Troubleshooting
+
+- Snapshot build fails with a content MD5 mismatch: GitHub changed the archive, or the repository was force-pushed; report the entry upstream.
+- HTTP 404 on the archive: the repository was deleted after the benchmark was built.
+
+## Citation
+
+TODO: add the BibTeX from the paper (arXiv 2609.15939, Priyanshu et al.).
+
+## Authors & Contributions
+
+Adapter by Ting Chen (GitHub: diediexiaomogu). Original benchmark by Aman Priyanshu, Supriti Vijay, Kimia Majd, Xuhong He, Fraser Burch, Takahiro Matsumoto, Jianliang He, Baturay Saglam, Arthur Goldblatt, Zhuoran Yang and Amin Karbasi.

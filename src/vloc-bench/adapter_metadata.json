@@ -1,0 +1,40 @@
+[
+  {
+    "adapter_name": "vloc-bench",
+    "adapter_builders": [
+      "Ting Chen (tchen0202@gmail.com)"
+    ],
+    "original_benchmark": [
+      {
+        "split": "full",
+        "size": 500,
+        "harness": "agent",
+        "supported_agents": [
+          "None"
+        ],
+        "adaptable": true,
+        "notes": "500 entries, Phases A and B. Upstream ships its own tool-calling agent loop (command whitelist, 15 terminal calls); it supports OpenAI-compatible and vLLM model endpoints, not CLI agents."
+      }
+    ],
+    "harbor_adapter": [
+      {
+        "split": "full",
+        "adapted_benchmark_size": 499,
+        "parity_benchmark_size": 25,
+        "parity_sampling_rate": 0.0501,
+        "registry_benchmark_size": 499,
+        "added_agents": [
+          "None"
+        ],
+        "parity_matching_agents": [
+          "None"
+        ],
+        "parity_unmatching_agents": [
+          "None"
+        ],
+        "parity_costs": null,
+        "notes": "Phase A only; one deleted-repository entry excluded. Parity not yet run."
+      }
+    ]
+  }
+]

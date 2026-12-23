@@ -112,7 +112,15 @@ Docker, Python 3.10+, `uv`, the Harbor CLI (`uv tool install harbor`), and netwo
 
 ## Citation
 
-TODO: add the BibTeX from the paper (arXiv 2609.15939, Priyanshu et al.).
+```bibtex
+@misc{priyanshu2026vloc,
+  title         = {Vulnerability Localization Benchmark: Measuring Agentic Security Analysis at Repository Scale},
+  author        = {Priyanshu, Aman and Vijay, Supriti and Majd, Kimia and He, Xuhong and Burch, Fraser and Matsumoto, Takahiro and He, Jianliang and Saglam, Baturay and Goldblatt, Arthur and Yang, Zhuoran and Karbasi, Amin},
+  year          = {2026},
+  eprint        = {2609.15939},
+  archivePrefix = {arXiv}
+}
+```
 
 ## Authors & Contributions
 

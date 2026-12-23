@@ -73,7 +73,7 @@ Parity compares the Harbor adapter with the benchmark's own data and scoring pat
 
 Per-run scores: original 36.82, 38.82, 43.15; Harbor 39.37, 42.08, 46.0. The run ranges overlap (original 36.82–43.15, Harbor 39.37–46.0). Per entry, 23 of 25 give a similar mean on both sides, nine score 0 in every run on both sides, and the two that differ go in opposite directions. Twenty-one Harbor slots were lost to host-network failures before any agent ran and were recovered by re-running only those entries; details are in `parity_experiment.json`.
 
-Links: [original benchmark](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), [fork with the original-side runner](https://github.com/diediexiaomogu/vulnerability-localization-benchmark/tree/harbor-parity), [adapter PR](https://github.com/harbor-index/adapters/pull/144). The Hugging Face parity upload is still to do.
+Links: [original benchmark](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), [fork with the original-side runner](https://github.com/diediexiaomogu/vulnerability-localization-benchmark/tree/harbor-parity), [adapter PR](https://github.com/harbor-index/adapters/pull/144). Parity results: [discussion on parity-experiments](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/400), with the files in a [mirror](https://huggingface.co/datasets/tingchen123/vloc-bench-parity) because the shared repo is over the Hugging Face file limit.
 
 Reproduction:
 

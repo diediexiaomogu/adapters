@@ -65,11 +65,32 @@ Flags: `--output-dir`, `--limit`, `--overwrite`, `--task-ids` (alpha ids), `--sp
 
 ## Comparison with Original Benchmark (Parity)
 
-Parity has not been run yet.
+Parity compares the Harbor adapter with the benchmark's own data and scoring path under the same agent, model, prompt and limits. It ran on a 25-entry subset stratified by ecosystem (`--split parity`), Phase A, 3 runs per side. Scores are the mean File F1 over the 25 entries, in percent, as mean ± sample SEM.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |-------|-------|--------|------|--------------|-----------------------|---------------------|
-| TODO | TODO | mean File F1 | 3 | 25 (5%) | TODO | TODO |
+| claude-code@2.1.353 | claude-haiku-5-5 | mean File F1 (%) | 3 | 25 (5%) | 39.5967 ± 1.8681 | 42.4833 ± 1.9245 |
+
+Per-run scores: original 36.82, 38.82, 43.15; Harbor 39.37, 42.08, 46.0. The run ranges overlap (original 36.82–43.15, Harbor 39.37–46.0). Per entry, 23 of 25 give a similar mean on both sides, nine score 0 in every run on both sides, and the two that differ go in opposite directions. Twenty-one Harbor slots were lost to host-network failures before any agent ran and were recovered by re-running only those entries; details are in `parity_experiment.json`.
+
+Links: [original benchmark](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), [fork with the original-side runner](https://github.com/diediexiaomogu/vulnerability-localization-benchmark/tree/harbor-parity), [adapter PR](https://github.com/harbor-index/adapters/pull/144). The Hugging Face parity upload is still to do.
+
+Reproduction:
+
+```bash
+# Harbor side (repeat with -o jobs/parity-run{1,2,3})
+cd src/vloc-bench
+uv run vloc-bench --split parity --output-dir /tmp/vloc_par
+harbor run -p /tmp/vloc_par -a claude-code -m anthropic/claude-haiku-5-5 --ak version=2.1.353 -n 2 -o jobs/parity-run1
+
+# Original side: fork of the benchmark at fa50b67, branch harbor-parity (Docker required)
+git clone -b harbor-parity https://github.com/diediexiaomogu/vulnerability-localization-benchmark && cd vulnerability-localization-benchmark
+python3 scripts/parity_run.py run --tasks-dir /tmp/vloc_par --out parity_out/run1 \
+  --model claude-haiku-5-5 --claude-version 2.1.353
+python3 scripts/parity_run.py summarize --out parity_out --glob 'run*'
+```
+
+Both sides need `ANTHROPIC_API_KEY` in the environment.
 
 ## Notes & Caveats
 

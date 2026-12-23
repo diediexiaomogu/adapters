@@ -27,13 +27,13 @@
           "None"
         ],
         "parity_matching_agents": [
-          "None"
+          "claude-code@2.1.353+claude-haiku-5-5"
         ],
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": null,
-        "notes": "Phase A only; one deleted-repository entry excluded. Parity not yet run."
+        "parity_costs": "$4",
+        "notes": "Phase A only, 499 of 500 entries (one deleted-repository entry excluded). Parity on a 25-entry ecosystem-stratified subset, 3 runs per side; run ranges overlap (original 36.82-43.15, Harbor 39.37-46.00). 21 Harbor slots were recovered after host-network failures; see parity_experiment.json notes."
       }
     ]
   }

@@ -1,25 +1,35 @@
 [
   {
     "adapter_name": "vloc-bench",
-    "agent": "<agent>@<version>",
-    "model": "<model>",
-    "date": "YYYY-MM-DD",
-    "adapted_benchmark_size": null,
-    "parity_benchmark_size": null,
-    "number_of_runs": null,
-    "notes": null,
-    "original_parity_repo": null,
-    "adapter_pr": [],
+    "agent": "claude-code@2.1.353",
+    "model": "claude-haiku-5-5",
+    "date": "2026-12-22",
+    "adapted_benchmark_size": 499,
+    "parity_benchmark_size": 25,
+    "number_of_runs": 3,
+    "notes": "Phase A only; 25-entry ecosystem-stratified subset (--split parity: go 11, maven 5, npm 4, pip 3, rust 2), 3 runs per side, one attempt per entry per run. Metric: mean File F1 over the 25 entries, in percent. Harbor side: claude-code 2.1.353, claude-haiku-5-5, agent phase limited to LLM API hosts, separate verifier. Original side: scripts/parity_run.py in the fork (harbor-parity branch) runs the same pinned CLI, model and instruction.md in a sandbox built from upstream's Dockerfile and scores with upstream's scoring.py and manifest ground truth; its container has unrestricted network, and upstream's own tool-calling loop (command whitelist, 15 terminal calls) is not replicated on either side. Harbor infrastructure failures: 21 of 75 Harbor slots never reached the agent (DNS failure for auth.docker.io, Ubuntu package download failures, and Claude Code installer timeouts, all on the host network) and were recovered into their slots by re-running only those entries (run 1: 6 scored in the first attempt, 13+4+2 recovered; run 2: 23 first attempt, 2 recovered; run 3: 25 first attempt); the later recoveries used --agent-setup-timeout-multiplier 2 and 3. First attempts are preserved in the upload. No scored result was replaced. Run ranges overlap (original 36.82-43.15, Harbor 39.37-46.00). 23 of 25 entries have a per-entry mean difference below 0.34 between sides; the two that differ go in opposite directions (vloc-2wmbpb1x: original 0.44 vs Harbor 0.00; vloc-f8fqddbi: original 0.00 vs Harbor 0.40). Nine entries score 0 in every run on both sides. Costs are Claude Code's own estimates: about $1.93 original, at least $0.93 Harbor (some trials report no cost), plus about $0.15 for the pilot and 5-task sanity checks.",
+    "original_parity_repo": "https://github.com/diediexiaomogu/vulnerability-localization-benchmark/tree/harbor-parity",
+    "adapter_pr": [
+      "https://github.com/harbor-index/adapters/pull/144"
+    ],
     "dataset_pr": [],
     "parity_pr": [],
     "metrics": [
       {
-        "benchmark_name": "VLoc Bench",
-        "metric": "<metric_name>",
-        "original": "<mean +/- sample_SEM, e.g. 45.2% +/- 1.3%>",
-        "harbor": "<mean +/- sample_SEM, e.g. 44.8% +/- 1.1%>",
-        "original_runs": [],
-        "harbor_runs": []
+        "benchmark_name": "VLoc Bench (Phase A)",
+        "metric": "mean File F1 (%)",
+        "original": "39.5967 ± 1.8681",
+        "harbor": "42.4833 ± 1.9245",
+        "original_runs": [
+          36.82,
+          38.82,
+          43.15
+        ],
+        "harbor_runs": [
+          39.37,
+          42.08,
+          46.0
+        ]
       }
     ]
   }

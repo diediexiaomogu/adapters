@@ -27,7 +27,7 @@ def load_answer(path: str) -> tuple[list[str], str]:
         return [], "answer.json missing"
     try:
         data = json.load(open(path, encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:  # ValueError covers JSONDecodeError and UnicodeDecodeError
         return [], f"answer.json unreadable: {exc.__class__.__name__}"
     files = data.get("files") if isinstance(data, dict) else None
     if isinstance(files, str):

@@ -2,9 +2,10 @@ schema_version = "1.3"
 
 # The agent explores a read-only repository snapshot and writes /workspace/output/answer.json.
 # Scoring runs in a separate verifier sandbox that receives only that output directory.
+# Only the agent's output folder crosses into the verifier sandbox. Verifier logs and the reward are
+# written and collected inside the verifier sandbox, so nothing the agent leaves under /logs/verifier
+# can reach the grader.
 artifacts = [
-  "/logs/verifier/score.json",
-  "/logs/verifier/reward.txt",
   "/workspace/output",
 ]
 

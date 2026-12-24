@@ -1,7 +1,7 @@
 [project]
 name = "harbor-vloc-bench-adapter"
 version = "0.1.0"
-description = "Add your description here"
+description = "Harbor adapter for VLoc Bench (Phase A vulnerability localization)"
 readme = "README.md"
 authors = [
     { name = "Ting Chen", email = "tchen0202@gmail.com" }

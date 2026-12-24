@@ -2,14 +2,14 @@
 
 ## Overview
 
-- Benchmark: VLoc Bench, vulnerability localization in unfamiliar repositories ([paper](https://arxiv.org/abs/2609.15939), [code and data](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), Apache-2.0; the 500 repositories keep their own licenses).
-- 500 real vulnerabilities from 290 repositories (GitHub Security Advisories), 147 CWE categories, Go, Java, JavaScript, Python and Rust.
+- Benchmark: VLoc Bench, vulnerability localization in unfamiliar repositories ([paper](https://arxiv.org/abs/2609.15939), [code and data](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), Apache-2.0; the 290 repositories keep their own licenses).
+- 500 real vulnerabilities from 290 repositories (GitHub Security Advisories), 147 CWE categories, Go, Java, JavaScript, Python and Rust (plus one PHP/Composer entry).
 - This adapter covers Phase A (the vulnerable snapshot, scored by File F1) for 499 of the 500 entries. One entry whose repository was deleted upstream is served from a mirror that is not in the public repository, so it is excluded.
 - Each task gives the agent the CWE description and a read-only checkout; the agent writes the vulnerable files to `/workspace/output/answer.json`. Reward is upstream's File F1.
 
 ## What is VLoc Bench?
 
-VLoc Bench measures vulnerability localization: given a weakness class (a CWE description) and an unfamiliar repository, find the implementation files tied to that weakness. It has 500 real vulnerabilities from 290 repositories across six package ecosystems and 147 CWE categories, drawn from GitHub Security Advisories. The ground truth is the set of files changed by the security patch (code files only, tests excluded). Each entry has two phases: Phase A gives the repository just before the fix and scores the submitted files by File F1; Phase B gives the patched repository and checks that the agent reports nothing (true-negative rate). The paper reports a best File F1 of 0.229, and 38.4% of entries are not solved by any evaluated model.
+VLoc Bench measures vulnerability localization: given a weakness class (a CWE description) and an unfamiliar repository, find the implementation files tied to that weakness. It has 500 real vulnerabilities from 290 repositories across six package ecosystems (Go, Maven, npm, pip, Rust and one Composer entry) and 147 CWE categories, drawn from GitHub Security Advisories. The ground truth is the set of files changed by the security patch (code files only, tests excluded). Each entry has two phases: Phase A gives the repository just before the fix and scores the submitted files by File F1; Phase B gives the patched repository and checks that the agent reports nothing (true-negative rate). The paper reports a best File F1 of 0.229, and 38.4% of entries are not solved by any evaluated model.
 
 ## Adapter Features
 
@@ -39,7 +39,7 @@ vloc-bench/
 │       ├── test.sh
 │       ├── verify.py             # reads answer.json, calls upstream scoring
 │       ├── scoring.py            # upstream, unmodified
-│       └── expected.json         # ground truth, only here
+│       └── expected.json         # ground truth (also in solution/answer.json, the oracle answer)
 ```
 
 ## Run Evaluation / Harness
@@ -65,15 +65,15 @@ Flags: `--output-dir`, `--limit`, `--overwrite`, `--task-ids` (alpha ids), `--sp
 
 ## Comparison with Original Benchmark (Parity)
 
-Parity compares the Harbor adapter with the benchmark's own data and scoring path under the same agent, model, prompt and limits. It ran on a 25-entry subset stratified by ecosystem (`--split parity`), Phase A, 3 runs per side. Scores are the mean File F1 over the 25 entries, in percent, as mean ± sample SEM.
+Dataset PR: [harbor-framework/harbor-datasets#406](https://github.com/harbor-framework/harbor-datasets/pull/406). Parity compares the Harbor adapter with the benchmark's own data and scoring path under the same agent, model, prompt and limits. It ran on a 25-entry subset stratified by ecosystem (`--split parity`), Phase A, 3 runs per side. Scores are the mean File F1 over the 25 entries, in percent, as mean ± sample SEM.
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |-------|-------|--------|------|--------------|-----------------------|---------------------|
-| claude-code@2.1.353 | claude-haiku-5-5 | mean File F1 (%) | 3 | 25 (5%) | 35.05 ± 3.39 | 40.26 ± 2.24 |
+| claude-code@2.1.353 | claude-haiku-5-5 | mean File F1 (%) | 3 | 25 (5%) | 35.0497 ± 3.3934 | 40.2624 ± 2.2444 |
 
-Per-run scores: original 41.82, 31.20, 32.13; Harbor 39.60, 44.44, 36.75. The run ranges overlap (original 31.20–41.82, Harbor 36.75–44.44). Both sides use the same instruction, pinned CLI, model and tool list (web tools are disabled on the original side). Per entry, 21 of 25 give a similar mean on both sides (difference below 0.34), six score 0 in every run on both sides, and four differ more (three favor Harbor, one favors the original). Harbor's mean is about 5 points higher, which is within the run-to-run variation of 3 runs on 25 entries. In Harbor run 2, 23 of 25 slots failed on host-network errors before scoring and were recovered by re-running only those entries; details are in `parity_experiment.json`. Results from an earlier prompt (original 39.60 ± 1.87, Harbor 42.48 ± 1.92) are kept in the mirror under `prompt_v1/`.
+Per-run scores: original 41.8152, 31.2004, 32.1336; Harbor 39.6000, 44.4384, 36.7488. Parity ran with Harbor 0.28.0 and `claude-haiku-5-5` (an undated alias; the API returned `claude-haiku-5-5` in every assistant message). The run ranges overlap (original 31.20–41.82, Harbor 36.75–44.44). Both sides use the same instruction, pinned CLI, model and tool list (web tools are disabled on the original side). Per entry, 21 of 25 give a similar mean on both sides (difference below 0.34), six score 0 in every run on both sides, and four differ more (three favor Harbor, one favors the original). Harbor's mean is about 5 points higher, which is within the run-to-run variation of 3 runs on 25 entries. In Harbor run 2, 23 of 25 slots failed on host-network errors before scoring and were recovered by re-running only those entries; details are in `parity_experiment.json`. Results from an earlier prompt (original 39.60 ± 1.87, Harbor 42.48 ± 1.92) are kept in the mirror under `prompt_v1/`.
 
-Links: [original benchmark](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), [fork with the original-side runner](https://github.com/diediexiaomogu/vulnerability-localization-benchmark/tree/harbor-parity), [adapter PR](https://github.com/harbor-index/adapters/pull/144). Parity results: [discussion on parity-experiments](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/400), with the files in a [mirror](https://huggingface.co/datasets/tingchen123/vloc-bench-parity) because the shared repo is over the Hugging Face file limit.
+Links: [original benchmark](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), [fork with the original-side runner](https://github.com/diediexiaomogu/vulnerability-localization-benchmark/tree/b757968d4b699f5254547e008851e7ab4fb2f8c6) (pinned commit; parity ran at `5e9c97f`, the pinned commit adds the fork README and a broader exception clause), [adapter PR](https://github.com/harbor-index/adapters/pull/144). Parity results: [discussion on parity-experiments](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/400), with the files in a [mirror](https://huggingface.co/datasets/tingchen123/vloc-bench-parity) because the shared repo is over the Hugging Face file limit.
 
 Reproduction:
 
@@ -83,10 +83,13 @@ cd src/vloc-bench
 uv run vloc-bench --split parity --output-dir /tmp/vloc_par
 harbor run -p /tmp/vloc_par -a claude-code -m anthropic/claude-haiku-5-5 --ak version=2.1.353 -n 2 -o jobs/parity-run1
 
-# Original side: fork of the benchmark at fa50b67, branch harbor-parity (Docker required)
-git clone -b harbor-parity https://github.com/diediexiaomogu/vulnerability-localization-benchmark && cd vulnerability-localization-benchmark
-python3 scripts/parity_run.py run --tasks-dir /tmp/vloc_par --out parity_out/run1 \
-  --model claude-haiku-5-5 --claude-version 2.1.353
+# Original side: fork of the benchmark at fa50b67, pinned commit b757968 (Docker required)
+git clone https://github.com/diediexiaomogu/vulnerability-localization-benchmark && cd vulnerability-localization-benchmark
+git checkout b757968d4b699f5254547e008851e7ab4fb2f8c6
+for i in 1 2 3; do
+  python3 scripts/parity_run.py run --tasks-dir /tmp/vloc_par --out parity_out/run$i \
+    --model claude-haiku-5-5 --claude-version 2.1.353
+done
 python3 scripts/parity_run.py summarize --out parity_out --glob 'run*'
 ```
 
@@ -97,7 +100,7 @@ Both sides need `ANTHROPIC_API_KEY` in the environment.
 - Phase B (true-negative rate on the patched snapshot) is not adapted.
 - Harness difference: upstream runs its own tool-calling loop (a command whitelist, 15 terminal calls, 20 turns, submit tools). Harbor runs CLI agents, which have a normal shell and write `answer.json`, so the tool limits are not enforced. The repository is read-only for the agent user and the answer must be written to `/workspace/output/answer.json`.
 - Prompt: `instruction.md` combines upstream's system prompt and user prompt, with the CWE text unchanged. Only the tool wording changed: the terminal tool becomes the shell, and the two submit tools become writing `/workspace/output/answer.json` (`{"files": [...]}`, or `{"files": []}` to submit nothing). Kept: the role, the "may already be patched" rule, "do not guess", exact paths without globs, and "use at least 7-10 terminal commands". Not carried over: the 15-call and 20-turn budgets, which Harbor does not enforce.
-- Answer paths: the verifier strips a leading `/workspace/repo/` or `./` before scoring, since a CLI agent may report absolute paths. Everything else is compared exactly, as upstream does.
+- Answer paths: the verifier strips surrounding whitespace and repeatedly strips a leading `/workspace/repo/`, `workspace/repo/` or `./` before scoring (and drops duplicates), since a CLI agent may report absolute paths. Everything else is compared exactly, as upstream does.
 - Network: the sandbox build needs github.com; the agent phase is limited to LLM API hosts and the verifier has no network.
 - Disk: full-dataset images need up to about 20 GB of unpacked repositories in total (largest snapshot 556 MB); build in batches.
 - Phase A scope: every entry has non-empty ground truth, so submitting nothing always scores 0 and extra files only lower precision. Upstream pairs Phase A with Phase B (the patched snapshot, where the right answer is to submit nothing); the manifest has what a Phase B split would need, but only Phase A is adapted. Whether to add Phase B is a question for the maintainers.

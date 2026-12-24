@@ -21,7 +21,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-BENCHMARK_REPO_URL = "https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark.git"
+BENCHMARK_REPO_URL = (
+    "https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark.git"
+)
 BENCHMARK_COMMIT = "fa50b671aa0b954d73691d6ef8d592d42a2ac1e0"
 
 TEMPLATE_DIR = Path(__file__).parent / "task-template"
@@ -43,7 +45,9 @@ def _render(text: str, values: dict[str, str]) -> str:
 
 
 def _git(*args: str, cwd: Path) -> str:
-    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def _is_mirror_entry(row: dict[str, str]) -> bool:
@@ -78,22 +82,32 @@ class VLocBenchAdapter:
         if split not in ("full", "parity"):
             raise ValueError("split must be 'full' or 'parity'")
         self.output_dir = Path(output_dir)
+        if limit is not None and limit < 0:
+            raise SystemExit("--limit must be >= 0")
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = task_ids
         self.split = split
-        self.benchmark_dir = Path(benchmark_dir) if benchmark_dir else self._clone_benchmark()
+        self.benchmark_dir = (
+            Path(benchmark_dir) if benchmark_dir else self._clone_benchmark()
+        )
         self._verify_source_pin(allow_unpinned)
 
     # ------------------------------------------------------------------ source
     @staticmethod
     def _clone_benchmark() -> Path:
-        target = CACHE_DIR / f"vulnerability-localization-benchmark-{BENCHMARK_COMMIT[:7]}"
+        target = (
+            CACHE_DIR / f"vulnerability-localization-benchmark-{BENCHMARK_COMMIT[:7]}"
+        )
         if not (target / ".git").exists():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.rmtree(target, ignore_errors=True)
-            subprocess.run(["git", "clone", "--quiet", BENCHMARK_REPO_URL, str(target)], check=True)
-            subprocess.run(["git", "checkout", "--quiet", BENCHMARK_COMMIT], cwd=target, check=True)
+            subprocess.run(
+                ["git", "clone", "--quiet", BENCHMARK_REPO_URL, str(target)], check=True
+            )
+            subprocess.run(
+                ["git", "checkout", "--quiet", BENCHMARK_COMMIT], cwd=target, check=True
+            )
         return target
 
     def _verify_source_pin(self, allow_unpinned: bool) -> None:
@@ -106,7 +120,8 @@ class VLocBenchAdapter:
             problems.append("working tree has uncommitted changes")
         if problems and not allow_unpinned:
             raise SystemExit(
-                f"benchmark checkout {self.benchmark_dir} is not the pinned commit: " + "; ".join(problems)
+                f"benchmark checkout {self.benchmark_dir} is not the pinned commit: "
+                + "; ".join(problems)
                 + ". Use a clean checkout of that commit, or pass --allow-unpinned."
             )
         if problems:
@@ -120,7 +135,9 @@ class VLocBenchAdapter:
             rows = [r for r in csv.DictReader(handle) if not _is_mirror_entry(r)]
         names = [_sanitize(r["alpha_id"]) for r in rows]
         if len(set(names)) != len(names):
-            raise SystemExit("task names collide after lower-casing alpha_id; adjust _sanitize")
+            raise SystemExit(
+                "task names collide after lower-casing alpha_id; adjust _sanitize"
+            )
         return sorted(rows, key=lambda r: r["alpha_id"])
 
     @staticmethod
@@ -128,8 +145,10 @@ class VLocBenchAdapter:
         chosen: list[str] = []
         for ecosystem, count in PARITY_PER_ECOSYSTEM.items():
             pool = [
-                r for r in rows
-                if r["ecosystem"] == ecosystem and int(float(r["vulnerable_unzip_kb"] or 0)) <= PARITY_MAX_UNZIPPED_KB
+                r
+                for r in rows
+                if r["ecosystem"] == ecosystem
+                and int(float(r["vulnerable_unzip_kb"] or 0)) <= PARITY_MAX_UNZIPPED_KB
             ]
             pool.sort(key=lambda r: hashlib.sha256(r["alpha_id"].encode()).hexdigest())
             chosen += [r["alpha_id"] for r in pool[:count]]
@@ -142,26 +161,47 @@ class VLocBenchAdapter:
             rows = [r for r in rows if r["alpha_id"] in wanted]
         if self.task_ids:
             ids = set(self.task_ids)
-            rows = [r for r in rows if r["alpha_id"] in ids or _sanitize(r["alpha_id"]) in ids]
+            known = {r["alpha_id"] for r in rows} | {
+                _sanitize(r["alpha_id"]) for r in rows
+            }
+            unknown = sorted(ids - known)
+            if unknown:
+                raise SystemExit(
+                    f"Unknown --task-ids (use the alpha_id, e.g. Zd2371xo): {', '.join(unknown)}"
+                )
+            rows = [
+                r
+                for r in rows
+                if r["alpha_id"] in ids or _sanitize(r["alpha_id"]) in ids
+            ]
         return rows[: self.limit] if self.limit is not None else rows
 
     # --------------------------------------------------------------- generation
     def run(self) -> None:
         rows = self._select()
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        for row in rows:
-            self._generate_task(row)
-        print(f"Generated {len(rows)} task(s) in {self.output_dir}")
+        generated = sum(1 for row in rows if self._generate_task(row))
+        skipped = len(rows) - generated
+        suffix = f" ({skipped} skipped; use --overwrite)" if skipped else ""
+        print(f"Generated {generated} task(s) in {self.output_dir}{suffix}")
 
-    def _generate_task(self, row: dict[str, str]) -> None:
+    def _generate_task(self, row: dict[str, str]) -> bool:
+        """Render one task into a temporary sibling directory, then move it into place."""
         task_name = "vloc-" + _sanitize(row["alpha_id"])
-        task_dir = self.output_dir / task_name
-        if task_dir.exists():
+        final_dir = self.output_dir / task_name
+        if final_dir.exists():
             if not self.overwrite:
                 print(f"skip {task_name} (exists; use --overwrite)")
-                return
+                return False
+            shutil.rmtree(final_dir)
+        task_dir = final_dir.with_name(task_name + ".partial")
+        if task_dir.exists():
             shutil.rmtree(task_dir)
-        shutil.copytree(TEMPLATE_DIR, task_dir)
+        shutil.copytree(
+            TEMPLATE_DIR,
+            task_dir,
+            ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        )
 
         cwes = json.loads(row.get("cwes") or "[]")
         values = {
@@ -177,37 +217,63 @@ class VLocBenchAdapter:
         }
         for relative in ("task.toml", "instruction.md", "solution/solve.sh"):
             path = task_dir / relative
-            path.write_text(_render(path.read_text(encoding="utf-8"), values), encoding="utf-8")
+            path.write_text(
+                _render(path.read_text(encoding="utf-8"), values), encoding="utf-8"
+            )
         (task_dir / "solution" / "solve.sh").chmod(0o755)
         (task_dir / "tests" / "test.sh").chmod(0o755)
 
         # Ground truth never enters the agent's environment: it lives only in tests/ and solution/.
         raw_gt = json.loads(row["ground_truth_files"])
         (task_dir / "tests" / "expected.json").write_text(
-            json.dumps({"ground_truth_files": raw_gt}, indent=2) + "\n", encoding="utf-8")
+            json.dumps({"ground_truth_files": raw_gt}, indent=2) + "\n",
+            encoding="utf-8",
+        )
         self._write_oracle(task_dir, raw_gt)
 
         # Upstream code and the fields needed to rebuild the snapshot, kept unmodified.
         data_dir = self.benchmark_dir / "data"
-        shutil.copyfile(data_dir / "downloader_and_verifier.py", task_dir / "environment" / "downloader_and_verifier.py")
-        (task_dir / "environment" / "entry.json").write_text(json.dumps({
-            "alpha_id": row["alpha_id"],
-            "repo": row["repo_full_name"],
-            "vulnerable_commit_sha": row["vulnerable_commit_sha"],
-            "vulnerable_content_md5": row["vulnerable_content_md5"],
-        }, indent=2) + "\n", encoding="utf-8")
         shutil.copyfile(
-            self.benchmark_dir / "src" / "vulnerability_localization_benchmark" / "scoring.py",
+            data_dir / "downloader_and_verifier.py",
+            task_dir / "environment" / "downloader_and_verifier.py",
+        )
+        (task_dir / "environment" / "entry.json").write_text(
+            json.dumps(
+                {
+                    "alpha_id": row["alpha_id"],
+                    "repo": row["repo_full_name"],
+                    "vulnerable_commit_sha": row["vulnerable_commit_sha"],
+                    "vulnerable_content_md5": row["vulnerable_content_md5"],
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        shutil.copyfile(
+            self.benchmark_dir
+            / "src"
+            / "vulnerability_localization_benchmark"
+            / "scoring.py",
             task_dir / "tests" / "scoring.py",
         )
+        task_dir.rename(final_dir)
+        return True
 
     def _write_oracle(self, task_dir: Path, raw_gt: list[str]) -> None:
         # Imported lazily from the pinned checkout so the oracle uses upstream's own filter.
         import importlib.util
 
         spec = importlib.util.spec_from_file_location(
-            "vloc_scoring", self.benchmark_dir / "src" / "vulnerability_localization_benchmark" / "scoring.py")
+            "vloc_scoring",
+            self.benchmark_dir
+            / "src"
+            / "vulnerability_localization_benchmark"
+            / "scoring.py",
+        )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         files = module.filter_ground_truth(raw_gt)
-        (task_dir / "solution" / "answer.json").write_text(json.dumps({"files": files}, indent=2) + "\n", encoding="utf-8")
+        (task_dir / "solution" / "answer.json").write_text(
+            json.dumps({"files": files}, indent=2) + "\n", encoding="utf-8"
+        )

@@ -69,11 +69,9 @@ Parity compares the Harbor adapter with the benchmark's own data and scoring pat
 
 | Agent | Model | Metric | Runs | Dataset Size | Original (mean ± SEM) | Harbor (mean ± SEM) |
 |-------|-------|--------|------|--------------|-----------------------|---------------------|
-| claude-code@2.1.353 | claude-haiku-5-5 | mean File F1 (%) | 3 | 25 (5%) | 39.5967 ± 1.8681 | 42.4833 ± 1.9245 |
+| claude-code@2.1.353 | claude-haiku-5-5 | mean File F1 (%) | 3 | 25 (5%) | 35.05 ± 3.39 | 40.26 ± 2.24 |
 
-**Note:** these results were produced before `instruction.md` was extended with upstream's system-prompt rules (see Notes & Caveats) and before web tools were disabled on the original side. They are being re-run; this section and `parity_experiment.json` will be replaced.
-
-Per-run scores: original 36.82, 38.82, 43.15; Harbor 39.37, 42.08, 46.0. The run ranges overlap (original 36.82–43.15, Harbor 39.37–46.0). Per entry, 23 of 25 give a similar mean on both sides, nine score 0 in every run on both sides, and the two that differ go in opposite directions. Twenty-one Harbor slots were lost to host-network failures before any agent ran and were recovered by re-running only those entries; details are in `parity_experiment.json`.
+Per-run scores: original 41.82, 31.20, 32.13; Harbor 39.60, 44.44, 36.75. The run ranges overlap (original 31.20–41.82, Harbor 36.75–44.44). Both sides use the same instruction, pinned CLI, model and tool list (web tools are disabled on the original side). Per entry, 21 of 25 give a similar mean on both sides (difference below 0.34), six score 0 in every run on both sides, and four differ more (three favor Harbor, one favors the original). Harbor's mean is about 5 points higher, which is within the run-to-run variation of 3 runs on 25 entries. In Harbor run 2, 23 of 25 slots failed on host-network errors before scoring and were recovered by re-running only those entries; details are in `parity_experiment.json`. Results from an earlier prompt (original 39.60 ± 1.87, Harbor 42.48 ± 1.92) are kept in the mirror under `prompt_v1/`.
 
 Links: [original benchmark](https://github.com/cisco-foundation-ai/vulnerability-localization-benchmark), [fork with the original-side runner](https://github.com/diediexiaomogu/vulnerability-localization-benchmark/tree/harbor-parity), [adapter PR](https://github.com/harbor-index/adapters/pull/144). Parity results: [discussion on parity-experiments](https://huggingface.co/datasets/harborframework/parity-experiments/discussions/400), with the files in a [mirror](https://huggingface.co/datasets/tingchen123/vloc-bench-parity) because the shared repo is over the Hugging Face file limit.
 
@@ -103,9 +101,9 @@ Both sides need `ANTHROPIC_API_KEY` in the environment.
 - Network: the sandbox build needs github.com; the agent phase is limited to LLM API hosts and the verifier has no network.
 - Disk: full-dataset images need up to about 20 GB of unpacked repositories in total (largest snapshot 556 MB); build in batches.
 - Phase A scope: every entry has non-empty ground truth, so submitting nothing always scores 0 and extra files only lower precision. Upstream pairs Phase A with Phase B (the patched snapshot, where the right answer is to submit nothing); the manifest has what a Phase B split would need, but only Phase A is adapted. Whether to add Phase B is a question for the maintainers.
-- The parity subset is easier than the full set: median ground-truth files 1 versus 3, and median repository size 2.0 MB versus 8.9 MB (25 entries versus 499). Its mean File F1 (about 40%) should not be compared with the paper's best of 0.229 on the full set.
+- The parity subset is easier than the full set: median ground-truth files 1 versus 3, and median repository size 2.0 MB versus 8.9 MB (25 entries versus 499). Its mean File F1 (about 35–40%) should not be compared with the paper's best of 0.229 on the full set.
 - Upstream data quirks (not introduced by the adapter): in 4 of the 25 parity entries some ground-truth files do not exist in the vulnerable snapshot (`2wDTCJoC`, `F8fQddbi`, `YgQG7vy4`, `Zd2371xo`), which caps their achievable recall; 19 of the 499 entries have no CWE description, so their prompt says "Unknown vulnerability class" (none are in the parity subset).
-- Agent choice: upstream runs its own tool-calling loop with a command whitelist; parity here compares a CLI agent (claude-code + claude-haiku-5-5) on both sides. Several runs used more than 15 shell commands (17 of 75 original and 14 of 75 Harbor runs). Whether this comparison is acceptable, or whether an upstream-loop run is also wanted, is a question for the maintainers.
+- Agent choice: upstream runs its own tool-calling loop with a command whitelist; parity here compares a CLI agent (claude-code + claude-haiku-5-5) on both sides. Several runs used more than 15 shell commands (29 of 75 original and 22 of 75 Harbor runs; medians 13 and 12). Whether this comparison is acceptable, or whether an upstream-loop run is also wanted, is a question for the maintainers.
 
 ## Installation / Prerequisites
 

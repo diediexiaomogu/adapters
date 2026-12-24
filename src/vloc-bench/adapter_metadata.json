@@ -32,8 +32,8 @@
         "parity_unmatching_agents": [
           "None"
         ],
-        "parity_costs": "$4",
-        "notes": "Phase A only, 499 of 500 entries (one deleted-repository entry excluded). Parity on a 25-entry ecosystem-stratified subset, 3 runs per side; run ranges overlap (original 36.82-43.15, Harbor 39.37-46.00). 21 Harbor slots were recovered after host-network failures; see parity_experiment.json notes."
+        "parity_costs": "$3",
+        "notes": "Phase A only, 499 of 500 entries (one deleted-repository entry excluded). Parity on a 25-entry ecosystem-stratified subset, 3 runs per side; run ranges overlap (original 31.20-41.82, Harbor 36.75-44.44). 23 Harbor slots in run 2 were recovered after host-network failures; see parity_experiment.json notes."
       }
     ]
   }

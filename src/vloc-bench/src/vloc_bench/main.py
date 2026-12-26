@@ -13,7 +13,7 @@ DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[4] / "datasets" / "vloc-be
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Generate Harbor tasks for VLoc Bench (Phase A, 499 of 500 entries)."
+        description="Generate Harbor tasks for VLoc Bench (Phase A, 497 of 500 entries)."
     )
     parser.add_argument(
         "--output-dir",

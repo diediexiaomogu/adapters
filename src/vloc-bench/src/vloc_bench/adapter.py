@@ -29,9 +29,28 @@ BENCHMARK_COMMIT = "fa50b671aa0b954d73691d6ef8d592d42a2ac1e0"
 TEMPLATE_DIR = Path(__file__).parent / "task-template"
 CACHE_DIR = Path.home() / ".cache" / "harbor-adapters" / "vloc-bench"
 
-# Deterministic parity subset: stratified by ecosystem (about 5% of the 499 adapted entries).
+# Deterministic parity subset: stratified by ecosystem (about 5% of the adapted entries).
 PARITY_PER_ECOSYSTEM = {"go": 11, "maven": 5, "npm": 4, "pip": 3, "rust": 2}
 PARITY_MAX_UNZIPPED_KB = 100_000
+
+# Entries left out because no correct reading of the code can be scored fairly. Each reason was checked
+# against the pinned manifest and the MD5-verified snapshot (see README, Notes & Caveats).
+EXCLUDED_ENTRIES = {
+    "1l75711K": "the 'vulnerable' commit already contains the fix: its files match the fixed commit, "
+    "so the 13 listed files are unchanged and an empty answer scores 0",
+    "mVAsmgN3": "both ground-truth files are documentation examples added by the fix and are not in the snapshot",
+    "i6zaOEyo": "the only ground-truth file is a class added by the fix and is not in the snapshot",
+}
+
+# The repository of this entry was deleted on GitHub, but a public copy of the vulnerable commit exists.
+# The snapshot is still verified against the manifest's content MD5, so a wrong copy would fail the build.
+# The prompt keeps the original repository name, as upstream's does.
+SNAPSHOT_OVERRIDES = {
+    "wyfFZf7k": {
+        "snapshot_repo": "Alevsk/console",
+        "vulnerable_commit_sha": "0086aa8f64e9c37c59756da2608d141e34240956",
+    },
+}
 
 
 def _sanitize(value: str) -> str:
@@ -51,7 +70,7 @@ def _git(*args: str, cwd: Path) -> str:
 
 
 def _is_mirror_entry(row: dict[str, str]) -> bool:
-    """Entries whose repository was deleted are served from mirror zips that are not in the public repo."""
+    """Entries whose repository was deleted upstream (their mirror zips are not in the public repo)."""
     try:
         return json.loads(row.get("notes") or "{}").get("error_type") == "repo_deleted"
     except (json.JSONDecodeError, TypeError, AttributeError):
@@ -132,7 +151,16 @@ class VLocBenchAdapter:
     def _load_entries(self) -> list[dict[str, str]]:
         path = self.benchmark_dir / "data" / "manifest.csv"
         with path.open(encoding="utf-8", newline="") as handle:
-            rows = [r for r in csv.DictReader(handle) if not _is_mirror_entry(r)]
+            rows = []
+            for r in csv.DictReader(handle):
+                if r["alpha_id"] in EXCLUDED_ENTRIES:
+                    continue
+                if _is_mirror_entry(r):
+                    override = SNAPSHOT_OVERRIDES.get(r["alpha_id"])
+                    if override is None:
+                        continue
+                    r = {**r, **override}
+                rows.append(r)
         names = [_sanitize(r["alpha_id"]) for r in rows]
         if len(set(names)) != len(names):
             raise SystemExit(
@@ -241,7 +269,7 @@ class VLocBenchAdapter:
             json.dumps(
                 {
                     "alpha_id": row["alpha_id"],
-                    "repo": row["repo_full_name"],
+                    "repo": row.get("snapshot_repo") or row["repo_full_name"],
                     "vulnerable_commit_sha": row["vulnerable_commit_sha"],
                     "vulnerable_content_md5": row["vulnerable_content_md5"],
                 },

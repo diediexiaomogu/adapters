@@ -19,6 +19,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 BENCHMARK_REPO_URL = (
@@ -44,7 +45,7 @@ EXCLUDED_ENTRIES = {
 
 # The repository of this entry was deleted on GitHub, but a public copy of the vulnerable commit exists.
 # The snapshot is still verified against the manifest's content MD5, so a wrong copy would fail the build.
-# The prompt keeps the original repository name, as upstream's does.
+# The task metadata keeps the original repository name; the instruction does not name the repository.
 SNAPSHOT_OVERRIDES = {
     "wyfFZf7k": {
         "snapshot_repo": "Alevsk/console",
@@ -208,23 +209,44 @@ class VLocBenchAdapter:
     def run(self) -> None:
         rows = self._select()
         self.output_dir.mkdir(parents=True, exist_ok=True)
+        if self.overwrite:
+            # Regenerating over a tree from an older adapter commit: drop tasks that are now excluded.
+            for alpha_id in EXCLUDED_ENTRIES:
+                stale = self.output_dir / ("vloc-" + _sanitize(alpha_id))
+                if stale.is_dir():
+                    shutil.rmtree(stale)
+                    print(f"removed {stale.name} (excluded entry)")
         generated = sum(1 for row in rows if self._generate_task(row))
         skipped = len(rows) - generated
         suffix = f" ({skipped} skipped; use --overwrite)" if skipped else ""
         print(f"Generated {generated} task(s) in {self.output_dir}{suffix}")
 
     def _generate_task(self, row: dict[str, str]) -> bool:
-        """Render one task into a temporary sibling directory, then move it into place."""
+        """Render one task in a private staging directory, then move it into place when it is complete.
+
+        An existing task is kept until the new one is fully rendered, and a failed run leaves no
+        half-written directory behind. Each call stages in its own uniquely named directory, so two
+        generator runs on the same output directory do not collide.
+        """
         task_name = "vloc-" + _sanitize(row["alpha_id"])
         final_dir = self.output_dir / task_name
-        if final_dir.exists():
-            if not self.overwrite:
-                print(f"skip {task_name} (exists; use --overwrite)")
-                return False
-            shutil.rmtree(final_dir)
-        task_dir = final_dir.with_name(task_name + ".partial")
-        if task_dir.exists():
-            shutil.rmtree(task_dir)
+        if final_dir.exists() and not self.overwrite:
+            print(f"skip {task_name} (exists; use --overwrite)")
+            return False
+        stage_root = Path(
+            tempfile.mkdtemp(prefix=f".{task_name}-", dir=self.output_dir)
+        )
+        task_dir = stage_root / task_name
+        try:
+            self._render_task(row, task_name, task_dir)
+            if final_dir.exists():
+                shutil.rmtree(final_dir)
+            task_dir.rename(final_dir)
+        finally:
+            shutil.rmtree(stage_root, ignore_errors=True)
+        return True
+
+    def _render_task(self, row: dict[str, str], task_name: str, task_dir: Path) -> None:
         shutil.copytree(
             TEMPLATE_DIR,
             task_dir,
@@ -285,8 +307,6 @@ class VLocBenchAdapter:
             / "scoring.py",
             task_dir / "tests" / "scoring.py",
         )
-        task_dir.rename(final_dir)
-        return True
 
     def _write_oracle(self, task_dir: Path, raw_gt: list[str]) -> None:
         # Imported lazily from the pinned checkout so the oracle uses upstream's own filter.

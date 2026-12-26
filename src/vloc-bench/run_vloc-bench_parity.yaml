@@ -1,6 +1,6 @@
 # Harbor-side parity run for VLoc Bench: claude-code 2.1.353 + claude-haiku-5-5, 25-entry
 # ecosystem-stratified subset, 3 runs per side, metric = mean File F1. The original side runs the same agent,
-# model, prompt and tools through scripts/parity_run.py in the fork (harbor-parity branch, see its README)
+# model, prompt and tools through scripts/parity_run.py in the fork (pinned commit b757968d4b699f5254547e008851e7ab4fb2f8c6; parity ran at 5e9c97f, see the fork's README)
 # and scores with upstream code. Parity ran with Harbor 0.28.0 (see parity_experiment.json).
 # The API key is read from the host environment (ANTHROPIC_API_KEY); it is not passed through this file.
 #
